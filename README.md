@@ -14,7 +14,7 @@ A small third-person 3D game for two. One player creates a room and privately sh
 Use Node 22.18 or 24. Run `npm ci`, `npm run dev` and `npm run build`. The production directory is `dist`. Use HTTPS outside localhost. The game bundles its fonts and 3D assets.
 
 ## Cloudflare Pages with Firebase (default)
-1. Enable anonymous sign-in in the Firebase project configured in src/firebase.ts.
+1. Enable anonymous sign-in in the Firebase project configured in src/firebase.ts. Set `VITE_FIREBASE_API_KEY` in the hosting build environment or in an ignored `.env.local` for development. Use a Firebase-only web key. Vite embeds it in the browser bundle. Keep server credentials out of Vite variables. Solo play and the relay build do not need this key.
 2. In Realtime Database → Rules, merge the village subtree from database.rules.json into existing rules. On a new locked database the file can be used as-is. Check parent permissions before publishing. No public root read/write grants are needed. The web SDK config identifies the project. Never commit admin credentials.
 3. Deploy main on Cloudflare Pages with build command `npm run build` and output `dist`. Leave VITE_RELAY unset. Firebase rooms begin with F. Signaling uses Realtime Database, and gameplay switches to WebRTC when possible. If direct ICE fails, state continues over Realtime Database. No TURN service or analytics is configured.
 

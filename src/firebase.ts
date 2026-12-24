@@ -13,8 +13,12 @@ import {
   onDisconnect,
   serverTimestamp,
 } from 'firebase/database'
+const apiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim()
+if (!apiKey) {
+  throw new Error('Firebase rooms need VITE_FIREBASE_API_KEY. Set it before building or use the relay deployment.')
+}
 const app = initializeApp({
-  apiKey: 'AIzaSyBpLVBYJBjPkZgLXlDhJCNVDMXHQEFgi_k',
+  apiKey,
   authDomain: 'my-world-e2be4.firebaseapp.com',
   projectId: 'my-world-e2be4',
   databaseURL: 'https://my-world-e2be4-default-rtdb.firebaseio.com',
