@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#6fcfe3" />
+    <title>My World · Apna Gaon</title>
+  </head>
+  <body>
+    <section id="lobby">
+      <div id="title">
+        <h1>
+          <span>My</span> World<svg class="leaf" viewBox="0 0 80 48">
+            <path d="M32 44Q-3 42 4 7Q36 7 32 44Z" fill="#9ae649" />
+            <path d="M32 44Q33 4 76 5Q72 44 32 44Z" fill="#57c657" />
+          </svg>
+        </h1>
+        <div class="tag"><i></i> APNA GAON <i></i></div>
+      </div>
+      <div class="start">
+        <div class="row">
+          <button id="create" class="primary" data-i="plus">Create room</button
+          ><button id="join" data-i="friends">Join room</button>
+        </div>
+        <button class="solo" id="solo">Explore solo</button>
+      </div>
+    </section>
+    <div id="util">
+      <button
+        id="sound"
+        class="circle"
+        data-i="mute"
+        aria-label="Toggle sound"
+      ></button
+      ><button
+        id="full"
+        class="circle"
+        data-i="full"
+        aria-label="Fullscreen"
+      ></button>
+    </div>
+    <section id="hud" hidden>
+      <div class="row" id="top">
+        <button
+          class="circle"
+          id="menu"
+          data-i="menu"
+          aria-label="Game menu"
+        ></button
+        ><button id="room">Solo</button>
+      </div>
+      <div id="status"></div>
+      <div id="message" role="status"></div>
+      <div id="stick"><b></b></div>
+      <div id="keys">
+        WASD to move · Drag to look · Space to jump · E to interact
+      </div>
+      <button class="circle" id="jump" data-i="jump" aria-label="Jump"></button>
+      <button
+        class="circle"
+        id="smile"
+        data-i="smile"
+        aria-label="Reactions"
+      ></button>
+      <div id="reactions" hidden></div>
+      <button class="primary" id="use" hidden></button>
+      <div id="bubble0" class="bubble"></div>
+      <div id="bubble1" class="bubble"></div>
+      <div id="buddy" hidden></div>
+    </section>
+    <dialog id="panel">
+      <form id="form">
+        <button
+          class="circle"
+          id="close"
+          type="button"
+          data-i="close"
+          aria-label="Close"
+        ></button>
+        <h2 id="heading"></h2>
+        <p id="detail"></p>
+        <input
+          id="code"
+          maxlength="16"
+          placeholder="XXXX XXXX XXXX"
+          autocapitalize="characters"
+          autocomplete="off"
+          aria-label="Room code"
+        />
+        <button class="primary" id="confirm"></button
+        ><button id="extra" type="button" hidden></button>
+      </form>
+    </dialog>
+    <div id="error" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
