@@ -48,6 +48,7 @@
 <canvas id="world"></canvas>
 <canvas id="overlay"></canvas>
 <div id="hud">
+<output id="meter" hidden></output>
 <div id="left">
 <canvas id="map" width="390" height="390"></canvas>
 <div id="scores"><div><svg><use href="#user"/></svg><span>ALIVE</span><b id="alive">20</b></div><div><svg><use href="#skull"/></svg><span>KILLS</span><b id="kills">0</b></div></div>
@@ -138,6 +139,7 @@
 <div class="quality" role="group" aria-label="Graphics quality">
 <strong>Graphics</strong><button data-level="auto">Auto</button><button data-level="low">Smooth</button><button data-level="high">High</button>
 </div>
+<label class="frame-meter"><input type="checkbox" id="showMeter">Show FPS and frame time</label>
 <div class="sliders">
 <div class="setting"><label for="sens-look">Camera</label><output for="sens-look" id="pct-look">100%</output><input type="range" id="sens-look" min="25" max="200" step="5" value="100"></div>
 <div class="setting"><label for="sens-aim">Aim down sights</label><output for="sens-aim" id="pct-aim">100%</output><input type="range" id="sens-aim" min="25" max="200" step="5" value="100"></div>

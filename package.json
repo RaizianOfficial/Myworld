@@ -8,13 +8,15 @@
     "dev": "node scripts/dev.mjs",
     "db:generate": "drizzle-kit generate --dialect sqlite --schema ./schema.js --out drizzle --name squads",
     "bundle:firebase": "esbuild scripts/firebase-source.js --bundle --minify --format=esm --platform=browser --outfile=client/firebase.js",
-    "test": "npm run build && npm run validate && node tests/island.mjs && node tests/multitouch.mjs && node tests/solo.mjs && node tests/squad.mjs"
+    "test": "npm run build && npm run validate && node tests/graphics.mjs && node tests/island.mjs && node tests/multitouch.mjs && node tests/solo.mjs && node tests/squad.mjs",
+    "bundle:graphics": "esbuild scripts/graphics/engine.js --bundle --minify --format=esm --platform=browser --outfile=client/three.js && node scripts/graphics/sky.mjs"
   },
   "devDependencies": {
     "@firebase/app": "^0.16.8",
     "@firebase/database": "^1.1.8",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "three": "0.180.0"
   }
 }

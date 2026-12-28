@@ -42,14 +42,17 @@ function shadow(m,x,z,r,d,shade=0x528046){
 }
 function ground(m,lite){
  const rand=rng(661);
+ m.surface('water');
  // Turquoise shallows and an open ocean
  for(let x=-360;x<360;x+=40)for(let z=-360;z<360;z+=40){
    m.face([x,0,z],[x+40,0,z],[x+40,0,z+40],[x,0,z+40],hypot(x+20,z+20)<153?0x319d9e:0x266891)
  }
+ m.surface('decal');
  for(let i=0;i<(lite?75:820);i++){
   let a=rand()*TAU,r=99+rand()*97,x=sin(a)*r,z=cos(a)*r;
   m.tri([x,.025,z],[x+rand()*4,.025,z],[x+rand(),.025,z+.24],i%4?0x6ee4ea:0xe0ffff)
  }
+ m.surface('land');
  const pt=(x,z)=>[x,land(x,z),z];
  function tile(a,b,c){
    let x=(a[0]+b[0]+c[0])/3,z=(a[2]+b[2]+c[2])/3,y=(a[1]+b[1]+c[1])/3;
@@ -74,6 +77,7 @@ function ground(m,lite){
  const stride=lite?cell*4:cell;
  for(let x=-105;x<105;x+=stride)for(let z=-105;z<105;z+=stride)patch(x,z,stride);
  m.groundEnd=m.a.length;
+ m.surface('foliage');
  for(let i=0;i<(lite?45:5450);i++){
   let x=rand()*188-94,z=rand()*188-94,y=land(x,z);
   if(y<.42)continue;
@@ -84,6 +88,7 @@ function ground(m,lite){
   const size=.1+rand()*.32;
   for(let j=-1;j<2;j++)m.tri([x+j*.085-.063,y-.06,z],[x+j*size*.64,y+size*(1-abs(j)*.28),z+.09],[x+j*.085+.077,y-.035,z],j===0?0x97aa49:0x537234)
  }
+ m.surface('decal');
  // Faceted surf along the shoreline and sparse bright shallows.
  for(let n=0;n<(lite?96:320);n++){
    const a=n*TAU/(lite?96:320);
@@ -91,6 +96,7 @@ function ground(m,lite){
    const x=r*sin(a),z=r*cos(a),u=cos(a)*(rand()*1.7+.54),v=-sin(a)*(rand()*1.7+.54);
    m.tri([x-u,.052,z-v],[x+u,.047,z+v],[x+sin(a)*.66,.04,z+cos(a)*.66],n%3?0x83f5ee:0xe9fffe)
  }
+ m.surface('structure');
  hills(m,rand,lite)
 }
 function hills(m,rand,lite){
@@ -173,6 +179,7 @@ function flock(m,t){
 }
 function tree(m,t,rnd){
  const {x,y,z,h,palm}=t,u=y+h;
+ m.surface('decal');
  const floorPigment=y<1.95?0xc5a875:0x495d32;
  shadow(m,x+.2,z+.15,.93,.76,floorPigment);
  if(palm){
@@ -183,6 +190,7 @@ function tree(m,t,rnd){
      m.tri(spot(u,v),spot(u+s*2.19,v+c*2.19),spot(u+s*.67+c*.54,v+c*.67-s*.54),floorPigment)
    }
  }else shadow(m,x+h*.29,z+h*.18,h*.4,h*.28,floorPigment);
+ m.surface('foliage');
  cone(m,x,y-.36,z,.4,.215,h+.36,0x996134,6);
  if(!palm){
   for(let k=0;k<11;k++){
@@ -223,7 +231,7 @@ function tree(m,t,rnd){
 }
 function crate(m,b){
  const {x,y,z,w,h,d,col}=b;
- shadow(m,x+.36,z+.29,w*.87,d*.8);
+ m.surface('decal');shadow(m,x+.36,z+.29,w*.87,d*.8);m.surface('structure');
  box(m,x,y,z,w,h,d,0x8c5430);
  const n=h>2?2:1;
  for(let j=0;j<n;j++){
@@ -279,14 +287,16 @@ export function makeIsland(lite=false){
   }
  }
  for(let {x,y,z,r,h} of rocks){
-   if(!lite)shadow(m,x+.32,z+.21,r*1.3,r);
+   m.surface('decal');if(!lite)shadow(m,x+.32,z+.21,r*1.3,r);m.surface('structure');
    cone(m,x,y-.36,z,r,.66*r,h+.34,0x788788,6,.9);
    cone(m,x,y+h-.022,z,r*.668,.17*r,.12*h,0x9ca5a1,6,.9)
  }
  for(let h of houses){
    const {x,y,z,w,d,col}=h;
    if(!lite)fittings(m,h);
+   m.surface('decal');
    box(m,x+.68,y-.132,z+.48,w+2.5,.144,d+1.96,0x58684c);
+   m.surface('structure');
    box(m,x,y-.08,z,w,.12,d,0x978e80);
    if(!lite){
      const a=w/2,b=d/2;
@@ -360,6 +370,42 @@ function soldier(m,p,near,t,lite){
 function aircraft(m,p,t){
  const {x,y,z}=p,body=0x647583,dark=0x2f414e,accent=0xffa912;
  const b=(u,v,w,a,h,d,c)=>box(m,x+u,y+v,z+w,a,h,d,c);
+ if(m.pbr){
+  // Elliptical fuselage stations and tapered airfoils share the actor batch.
+  const loft=(offset,base,stations,col)=>{
+    let prev;
+    for(const [depth,width,height,rise] of stations){
+      const ring=Array.from({length:13},(_,i)=>[x+offset+width*sin(i*TAU/12),y+base+rise+height*cos(i*TAU/12),z+depth]);
+      if(prev)for(let i=0;i<12;i++)m.face(prev[i],prev[i+1],ring[i+1],ring[i],tint(col,.9+.13*cos((i+.5)*TAU/12)));
+      prev=ring
+    }
+  };
+  loft(0,0,[[-7.6,0,0,.92],[-6.1,.51,.47,.72],[-3.6,1.18,.99,.3],[-2.1,1.38,1.25,.16],[4.7,1.38,1.25,.16],[6.1,1.08,1.04,.04],[7.23,.65,.61,-.18],[7.64,0,0,-.2]],0x657583);
+  b(0,.46,5.9,2.15,.43,1.05,0x192c36);
+  b(0,.61,-6.75,.18,2.99,1.03,dark);
+  b(0,3.39,-6.76,.2,.23,1.11,accent);
+  beam(m,[x,y+1.1,z-4.06],[x,y+3.36,z-6.6],.19,1.06,dark);
+  for(const side of [-1,1]){
+   const section=(u,v,w,l,h)=>[[u,v+h,w+l],[u,v+h,w-l],[u,v-h,w-l],[u,v-h,w+l]].map(([a,b,c])=>[x+side*a,y+b,z+c]);
+   function wing(a,b,col){prism(m,...a,...b,col)}
+   wing(section(.36,.89,.81,1.97,.27),section(9.42,.96,-1.13,1.04,.105),body);
+   wing(section(9.42,.96,-1.13,1.04,.105),section(10.45,1.11,-1.31,.87,.065),accent);
+   wing(section(.12,1.13,-5.18,1.13,.16),section(4.48,1.41,-6.51,.54,.058),body);
+   wing(section(4.48,1.41,-6.51,.54,.058),section(4.86,1.48,-6.63,.46,.043),accent);
+   for(let i=-2;i<5;i++)b(side*1.346,.32,i,.085,.34,.4,0x142839);
+   b(side*1.38,.04,1,.024,.096,6.22,accent);
+   for(let k=0;k<2;k++){
+    const u=side*(3.5+3.44*k),w=2.94-.78*k;
+    loft(u,.37,[[w-4,0,0,.12],[w-3.35,.38,.39,.07],[w-.54,.66,.66,0],[w-.22,.62,.62,0],[w-.12,0,0,0]],dark);
+    loft(u,.37,[[w-.14,.24,.24,0],[w+.14,.21,.21,0],[w+.38,0,0,0]],accent);
+    for(let j=0;j<2;j++){
+     const a=t*37+j*TAU/4;
+     beam(m,[x+u+sin(a)*1.47,y+.37+cos(a)*1.47,z+w],[x+u-sin(a)*1.47,y+.37-cos(a)*1.47,z+w],.145,.09,0x1a2430)
+    }
+   }
+  }
+  return
+ }
  b(0,-.96,0,2.67,2.29,12.49,body);b(0,-.62,6.04,2.42,1.44,2.77,body);
  b(0,.65,5.81,2.43,.56,1.94,0x152b3b);b(0,1.33,0,1.56,.19,10.74,0x81909a);
  b(0,-.019,-6.55,.46,3.7,2.3,dark);b(0,3.27,-6.55,.5,.49,2.35,accent);
@@ -400,7 +446,8 @@ function item(m,it,t){
  else{b(0,0,0,.393,.26,.233,0x303c46);b(0,.083,0,.424,.095,.25,col)}
 }
 export function actors(game,view,fx){
- let m=new Mesh(),storm=new Mesh(),t=game.time,cam=view.c;
+ const pbr=view.pbr;
+ let m=pbr?pbr.moving.reset():new Mesh(),storm=pbr?pbr.zone.reset():new Mesh(),t=game.time,cam=view.c;
  if(!view.low)flock(m,t);
  if(game.plane.z<217)aircraft(m,game.plane,t);
  for(let p of game.pilots){
@@ -438,7 +485,7 @@ export function actors(game,view,fx){
     m.face(point(a,h),point(b,h),point(b,h+.09),point(a,h+.09),0x62f6ff)
    }
  }
- view.render(m,storm,t)
+ view.render(m,storm,t,game)
 }
 
 

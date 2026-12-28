@@ -6,6 +6,11 @@ import {View} from './renderer.js';
 import {makeIsland,actors} from './scene.js';
 import {AudioFX} from './audio.js';
 import {HUD,clock} from './hud.js';
+let makeLighting;
+if(typeof WebGL2RenderingContext!=='undefined'){
+ try{makeLighting=(await import('./lighting.js')).createLighting}
+ catch(error){console.warn('Using the built-in renderer.',error)}
+}
 const $=s=>document.getElementById(s),on=(s,fn)=>$(s).addEventListener('click',fn);
 const world=$('world'),home=$('home'),modal=$('modal'),game=$('game'),audio=new AudioFX();
 let advanceTimer=0,lastPaint=0,party=null,joining=false,memberSignature='',state='home',g=null,v=null,hud=null,mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0&&innerWidth<900&&!matchMedia('(pointer:fine)').matches;
@@ -46,8 +51,8 @@ function setQuality(level,persist=false){
  quality=['auto','low','high'].includes(level)?level:'auto';
  for(const b of qualityButtons)b.setAttribute('aria-pressed',String(b.dataset.level===quality));
  if(v){
-   if(!v.gl&&quality==='low'&&!v.lite)v.lite=makeIsland(true);
-   v.low=quality==='low';
+   v.quality=quality;v.low=quality==='low'||(!v.gl&&quality==='auto');
+   if(v.low&&!v.gl)v.lite??=makeIsland(true);
    v.scale=v.low?.66:1;
    v.resize();screenFrames=perf=0;
    if(g&&state!=='play')paint()
@@ -57,7 +62,7 @@ function setQuality(level,persist=false){
 for(const b of qualityButtons)b.addEventListener('click',()=>setQuality(b.dataset.level,true));
 setQuality(quality);
 function init(){
- if(!v){v=new View(world,makeIsland());hud=new HUD(v,audio);setQuality(quality);if(!v.gl)setTimeout(()=>{v.lite??=makeIsland(true)},50)}
+ if(!v){v=new View(world,makeIsland(),makeLighting);hud=new HUD(v,audio);setQuality(quality)}
 }
 function clear(){
  fire=ads=false;touch.reset();press={};held.clear();lastMouse=null;
@@ -271,26 +276,47 @@ function advance(now){
  }
  party?.collect();hud.handle(g,delta)
 }
+let timings=[],elapsed=0;
+const meter=$('meter'),showMeter=$('showMeter');
+try{showMeter.checked=localStorage.getItem('lastdrop.meter')==='on'}catch{}
+function toggleMeter(){
+ meter.hidden=!showMeter.checked;timings=[];elapsed=0;meter.textContent='Measuring…';
+ try{localStorage.setItem('lastdrop.meter',showMeter.checked?'on':'off')}catch{}
+}
+showMeter.addEventListener('change',toggleMeter);toggleMeter();
+function measure(delta){
+ if(meter.hidden)return;
+ timings.push(delta);elapsed+=delta;
+ if(elapsed>=1){
+   timings.sort((a,b)=>a-b);
+   const p95=timings[Math.ceil(.95*timings.length)-1];
+   meter.textContent=Math.round(timings.length/elapsed)+' FPS  ·  '+(p95*1000).toFixed(1)+' ms p95  ·  '+(v.pbr?'PBR':v.gl?'GL':'CPU');
+   timings.length=0;elapsed=0
+ }
+}
 function loop(){
  if(state!=='play'&&(!party||!g||g.end&&state==='results'))return;
- const now=performance.now(),delta=min(.5,max(.001,(now-lastPaint)/1000));lastPaint=now;
- advance(now);paint();
+ const now=performance.now(),delta=max(.001,(now-lastPaint)/1000);lastPaint=now;
+ advance(now);paint();measure(delta);
  if(g.end){result();return}
  if(quality!=='auto'){activeFrame=requestAnimationFrame(loop);return}
  if(v.gl){
    perf+=delta;screenFrames++;
-   if(screenFrames===80){
-     const next=perf>2.8?max(.65,v.scale-.12):perf<1.56?min(1,v.scale+.08):v.scale;
-     if(next!==v.scale){v.scale=next;v.low=next<.8;v.resize()}
+   if(screenFrames===45){
+     // 16.67 ms is the target. Downshift quickly on slow frames and use
+     // hysteresis to avoid changing resolution on a lone missed v-sync.
+     const ms=1000*perf/screenFrames;
+     const next=ms>18.7?max(.56,v.scale-(ms>25?.15:.075)):ms<16.98?min(1,v.scale+.025):v.scale;
+     if(next!==v.scale){
+       v.scale=next;v.low=next<.8;v.resize()
+     }
      screenFrames=perf=0
    }
  }else{
   perf+=delta;screenFrames++;
-  if(screenFrames===6&&perf>.39&&v.lite&&!v.low){
-    v.low=true;v.scale=.63;v.resize()
-  }
+
   if(screenFrames===32){
-    if(perf>1.18&&v.scale>.62){v.scale-=.14;v.resize()}
+    if(perf>.81&&v.scale>.47){v.scale=max(.47,v.scale-.1);v.resize()}
     else if(perf<.55&&v.scale<1.16){v.scale+=.09;v.resize()}
     perf=screenFrames=0
   }

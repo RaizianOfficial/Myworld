@@ -126,7 +126,11 @@ async function sessions(fast){
   ground(h.g);h.g.damage(h.g.me,500,h.g.pilots[2]);
   await rotate(50);assert(f.g.team[0].down>0);
   await rotate(245,{use:true});
-  assert.equal(h.g.team[1].revives,1);assert.equal(f.g.me.revives,1);assert.equal(f.g.team[0].hp,45);
+  assert.equal(h.g.team[1].revives,1);
+  // As with the drop, the host must finish the revive within the tick budget.
+  // Let its final snapshot travel back through the delayed relay.
+  await waitFor(()=>f.g.me.revives===1,'guest received the revive',1000);
+  assert.equal(f.g.me.revives,1);assert.equal(f.g.team[0].hp,45);
   if(fast){
    pipes.clear();await rotate(152);assert(!h.realtime&&!f.realtime);
    let launched=false;

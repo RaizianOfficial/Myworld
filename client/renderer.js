@@ -2,7 +2,8 @@ import {vertex as vshader,fragment as fshader,roadMask,softwareLight} from './at
 import {min,max,sin,cos,floor,hypot,clamp} from './island.js';
 export const tint=(c,k)=>(min(255,(c>>16)*k)<<16)|(min(255,((c>>8)&255)*k)<<8)|min(255,(c&255)*k);
 export class Mesh{
- constructor(){this.a=[]}
+ constructor(){this.a=[];this.sections=[]}
+ surface(name){this.sections.push({start:this.a.length,name})}
  tri(a,b,c,color){
    let r=color>>16,g=color>>8&255,bl=color&255;
    this.a.push(a[0],a[1],a[2],r,g,bl,b[0],b[1],b[2],r,g,bl,c[0],c[1],c[2],r,g,bl)
@@ -10,11 +11,13 @@ export class Mesh{
  face(a,b,c,d,col){this.tri(a,b,c,col);this.tri(a,c,d,col)}
  // Group nearby static faces for frustum rejection without issuing per-object draw calls.
  bake(){
-   const bins=new Map(),s=this.a;
+   const bins=new Map(),s=this.a;let section=-1;
    for(let i=0;i<s.length;i+=18){
      const tx=floor(s[i]/16),tz=floor(s[i+2]/16),ground=i<this.groundEnd;
-     const key=tx+128*tz+(ground?65536:0);
-     if(!bins.has(key))bins.set(key,{tx,tz,ground,indices:[],x0:Infinity,y0:Infinity,z0:Infinity,x1:-Infinity,y1:-Infinity,z1:-Infinity});
+     while(this.sections[section+1]?.start<=i)section++;
+     const surface=this.sections[section]?.name;
+     const key=tx+128*tz+(ground?65536:0)+({water:1,land:2,decal:3,foliage:4,structure:5}[surface]||0)*131072;
+     if(!bins.has(key))bins.set(key,{tx,tz,ground,surface,indices:[],x0:Infinity,y0:Infinity,z0:Infinity,x1:-Infinity,y1:-Infinity,z1:-Infinity});
      const b=bins.get(key);
      for(let j=i;j<i+18;j+=6){
        b.x0=min(b.x0,s[j]);b.y0=min(b.y0,s[j+1]);b.z0=min(b.z0,s[j+2]);
@@ -25,7 +28,7 @@ export class Mesh{
    this.a=new Float32Array(s.length);this.bins=[];let offset=0;
    for(const b of bins.values()){
     const x=(b.x0+b.x1)*.5,y=(b.y0+b.y1)*.5,z=(b.z0+b.z1)*.5;
-    this.bins.push({x,y,z,ground:b.ground,centerX:b.tx*16+8,centerZ:b.tz*16+8,r:hypot(x-b.x0,y-b.y0,z-b.z0),start:offset,end:offset+18*b.indices.length});
+    this.bins.push({x,y,z,surface:b.surface,ground:b.ground,centerX:b.tx*16+8,centerZ:b.tz*16+8,r:hypot(x-b.x0,y-b.y0,z-b.z0),start:offset,end:offset+18*b.indices.length});
     for(const i of b.indices)for(let j=i;j<i+18;j++)this.a[offset++]=s[j]
    }
    return this
@@ -121,8 +124,10 @@ function createGL(canvas){
  }
 }
 export class View{
- constructor(canvas,scene){
-   this.canvas=canvas;this.scene=scene;this.gl=createGL(canvas);
+ constructor(canvas,scene,makeLighting){
+   this.canvas=canvas;this.scene=scene;
+   this.pbr=makeLighting?.(canvas,scene);
+   this.gl=this.pbr||createGL(canvas);
    if(!this.gl){
      this.ctx=canvas.getContext('2d',{alpha:true});
      this.atlas=sunAtlas(scene,1024);this.mask=roadMask(1024)
@@ -130,8 +135,10 @@ export class View{
    this.scale=1;this.resize()
  }
  resize(){
-   let ratio=this.gl?min(devicePixelRatio,2,1800/max(innerWidth,innerHeight))*this.scale:min(1.35,Math.sqrt(425000/(innerWidth*innerHeight))*this.scale);
+   const limit=this.pbr?.compact&&this.quality!=='high'?1200:1800;
+   let ratio=this.gl?min(devicePixelRatio,2,limit/max(innerWidth,innerHeight))*this.scale:min(1.35,Math.sqrt(425000/(innerWidth*innerHeight))*this.scale);
    const w=this.w=this.canvas.width=roundEven(innerWidth*ratio),h=this.h=this.canvas.height=roundEven(innerHeight*ratio);
+   if(this.pbr)this.pbr.resize(w,h);
    if(!this.gl){
      this.saved=null;this.frozen=false;this.bgp=new Uint32Array(w*h);this.bgz=new Float32Array(w*h);this.img=this.ctx.createImageData(w,h);this.pixels=new Uint32Array(this.img.data.buffer);
      this.zbuf=new Float32Array(w*h)
@@ -155,8 +162,21 @@ export class View{
    const d=x*this.dx+y*this.dy+z*this.dz;
    return d+b.r>0&&Math.abs(x*this.rx+z*this.rz)<d*this.halfX+b.r*this.edgeX&&Math.abs(x*this.ux+y*this.uy+z*this.uz)<d*this.halfY+b.r*this.edgeY
  }
- render(actors,storm,t){
+ render(actors,storm,t,game){
    const opacity=.234+.036*sin(t*2.5);
+   if(this.pbr){
+     try{this.pbr.render(this,game,t,opacity)}
+     catch(error){
+       console.warn('Resuming with compatibility graphics.',error);
+       this.pbr.dispose();this.pbr=null;this.gl=createGL(this.canvas);
+       if(!this.gl){
+         this.ctx=this.canvas.getContext('2d',{alpha:true});
+         this.atlas=sunAtlas(this.scene,1024);this.mask=roadMask(1024);
+         this.low=false;this.lite=null;this.resize()
+       }
+     }
+     return
+   }
    if(this.gl){this.gl(this,this.scene,actors,storm,opacity,t);return}
    this.alpha=1;
    const c=this.c,s=this.saved;

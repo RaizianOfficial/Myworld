@@ -55,7 +55,7 @@ export function operator(m,p,t,detail,{box,beam,disk}){
      prev=next
    }
  }
- if(!air){
+ if(!air&&!m.pbr){
    const ground=floorAt(p.x,p.z,p.y+.1);
    if(p.y-ground<1.6){
     disk(m,p.x+.06,ground+.046,p.z+.04,.32,.21,0x403f30);
